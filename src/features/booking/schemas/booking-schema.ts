@@ -25,6 +25,7 @@ function normalizePhone(phone: string) {
 export function validateBookingField(
   name: keyof BookingFormValues,
   value: string,
+  options: { allowPast?: boolean } = {},
 ): string | undefined {
   const trimmedValue = value.trim();
 
@@ -47,7 +48,7 @@ export function validateBookingField(
     const selectedDate = new Date(`${trimmedValue}T00:00:00+07:00`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue) || Number.isNaN(selectedDate.getTime()) || new Date(`${trimmedValue}T00:00:00Z`).toISOString().slice(0, 10) !== trimmedValue) return "Ngày đi không hợp lệ.";
     const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
-    if (trimmedValue < today) return "Ngày đi không thể ở trong quá khứ.";
+    if (!options.allowPast && trimmedValue < today) return "Ngày đi không thể ở trong quá khứ.";
   }
 
   if (name === "pickupTime" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmedValue)) return "Giờ đón không hợp lệ.";
@@ -60,15 +61,15 @@ export function validateBookingField(
   return undefined;
 }
 
-export function validateBooking(values: BookingFormValues): BookingFieldErrors {
+export function validateBooking(values: BookingFormValues, options: { allowPast?: boolean } = {}): BookingFieldErrors {
   const errors: BookingFieldErrors = {};
 
   (Object.keys(values) as Array<keyof BookingFormValues>).forEach((name) => {
-    const error = validateBookingField(name, values[name]);
+    const error = validateBookingField(name, values[name], options);
     if (error) errors[name] = error;
   });
 
-  if (!errors.departureDate && !errors.pickupTime && new Date(`${values.departureDate}T${values.pickupTime}:00+07:00`).getTime() <= Date.now()) {
+  if (!options.allowPast && !errors.departureDate && !errors.pickupTime && new Date(`${values.departureDate}T${values.pickupTime}:00+07:00`).getTime() <= Date.now()) {
     errors.pickupTime = "Vui lòng chọn thời gian đón trong tương lai.";
   }
 
