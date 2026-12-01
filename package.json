@@ -7,11 +7,12 @@
     "build": "next build --turbopack",
     "start": "next start",
     "db:migrate": "node scripts/migrate.mjs",
-    "test": "tsx --test tests/booking-api.test.ts tests/booking-submission.test.ts",
-    "test:db": "RUN_DATABASE_TESTS=1 tsx --test tests/booking-database.test.ts"
+    "test": "tsx --test tests/booking-api.test.ts tests/booking-submission.test.ts tests/admin-booking-api.test.ts",
+    "test:db": "RUN_DATABASE_TESTS=1 tsx --test tests/booking-database.test.ts tests/admin-booking-database.test.ts"
   },
   "dependencies": {
     "@vercel/functions": "^3.12.0",
+    "firebase-admin": "13.10.0",
     "next": "15.5.29",
     "pg": "^8.23.1",
     "react": "19.1.0",
