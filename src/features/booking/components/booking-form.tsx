@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { siteContact } from "@/config/site";
 import { BookingSuccess } from "@/features/booking/components/booking-success";
 import { RouteSelector } from "@/features/booking/components/route-selector";
@@ -11,6 +11,7 @@ import {
   validateBookingField,
 } from "@/features/booking/schemas/booking-schema";
 import { createBookingSummary, serviceTypeLabels } from "@/features/booking/services/booking-service";
+import { prepareBookingSubmission, rememberBookingSubmission, serializeBookingPayload, type PendingSubmission } from "@/features/booking/services/booking-submission";
 import type {
   BookingFieldErrors,
   BookingFormValues,
@@ -49,6 +50,9 @@ export function BookingForm() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [reference, setReference] = useState("");
+  const pendingSubmission = useRef<PendingSubmission | null>(null);
+  const submissionInFlight = useRef(false);
 
   const setValue = <K extends keyof BookingFormValues>(name: K, value: BookingFormValues[K]) => {
     setValues((current) => ({ ...current, [name]: value }));
@@ -56,6 +60,7 @@ export function BookingForm() {
     if (summary) setSummary("");
     setSent(false);
     setSubmitError("");
+    setReference("");
   };
 
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -81,9 +86,9 @@ export function BookingForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (sending || sent) return;
+    if (submissionInFlight.current || sent) return;
     setSubmitError("");
-    const nextErrors = validateBooking(values);
+    const nextErrors = validateBooking(values, { allowPast: true });
     setErrors(nextErrors);
 
     const firstError = Object.keys(nextErrors)[0];
@@ -95,24 +100,45 @@ export function BookingForm() {
     }
 
     const nextSummary = createBookingSummary(values);
+    const payload = serializeBookingPayload(values);
+    submissionInFlight.current = true;
     setSending(true);
     try {
+      const { submission, reused } = await prepareBookingSubmission(payload, pendingSubmission.current);
+      if (!reused) {
+        const scheduleErrors = validateBooking(values);
+        if (Object.keys(scheduleErrors).length) {
+          setErrors(scheduleErrors);
+          const firstField = Object.keys(scheduleErrors)[0];
+          window.requestAnimationFrame(() => document.querySelector<HTMLElement>(`[name="${firstField}"]`)?.focus());
+          return;
+        }
+      }
+      pendingSubmission.current = submission;
+      rememberBookingSubmission(submission);
       const response = await fetch("/api/bookings", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values), signal: AbortSignal.timeout(20000),
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": submission.key },
+        body: payload, signal: AbortSignal.timeout(30000),
       });
       const result = await response.json();
       if (!response.ok) {
-        if (result.errors) setErrors(result.errors);
-        throw new Error(result.message || "Chưa thể xác nhận gửi yêu cầu. Vui lòng liên hệ hotline hoặc Zalo.");
+        if (result.error?.fields) {
+          setErrors(result.error.fields);
+          const firstField = Object.keys(result.error.fields)[0];
+          window.requestAnimationFrame(() => document.querySelector<HTMLElement>(`[name="${firstField}"]`)?.focus());
+        }
+        throw new Error(result.error?.message || "Chưa thể xác nhận gửi yêu cầu. Vui lòng liên hệ hotline hoặc Zalo.");
       }
+      if (result.success !== true || typeof result.data?.reference !== "string") throw new Error("Chưa thể xác nhận ghi nhận yêu cầu. Vui lòng thử lại hoặc gọi hotline.");
+      setReference(result.data.reference);
       setSent(true);
       setSummary("");
     } catch (error) {
-      setSubmitError(error instanceof Error && error.name !== "TimeoutError" ? error.message : "Chưa thể xác nhận gửi yêu cầu. Vui lòng liên hệ hotline hoặc Zalo để kiểm tra.");
+      setSubmitError(error instanceof Error && !["TimeoutError", "AbortError", "TypeError"].includes(error.name) ? error.message : "Chưa thể xác nhận gửi yêu cầu. Vui lòng thử lại hoặc liên hệ hotline/Zalo để kiểm tra.");
       setSummary(nextSummary);
       setCopied(false);
     } finally {
+      submissionInFlight.current = false;
       setSending(false);
     }
   };
@@ -211,7 +237,7 @@ export function BookingForm() {
       <p className="mt-3 text-center text-xs font-medium leading-relaxed text-[var(--text-muted)]">
         Chuyến đi chỉ được chốt sau khi bạn đồng ý với báo giá và thời gian đón.
       </p>
-      {sent ? <div role="status" className="mt-4 rounded-2xl border border-green-700/20 bg-green-50 p-4 text-green-900"><p className="font-bold">Yêu cầu đã được gửi, đang chờ nhân viên xác nhận.</p><p className="mt-2 text-sm leading-relaxed">Taxi VILA sẽ liên hệ để trao đổi báo giá và lịch xe. Đây chưa phải xác nhận chuyến đi.</p></div> : null}
+      {sent ? <div role="status" className="mt-4 rounded-2xl border border-green-700/20 bg-green-50 p-4 text-green-900"><p className="font-bold">Đã ghi nhận yêu cầu. Taxi VILA sẽ liên hệ xác nhận.</p><p className="mt-2 text-sm font-bold">Mã yêu cầu: {reference}</p><p className="mt-2 text-sm leading-relaxed">Taxi VILA sẽ liên hệ để trao đổi báo giá và lịch xe. Đây chưa phải xác nhận chuyến đi.</p></div> : null}
       {submitError ? <p role="alert" className="mt-4 text-sm font-semibold text-red-800">{submitError}</p> : null}
       {summary ? <BookingSuccess summary={summary} copied={copied} onCopy={() => void copySummary(summary)} /> : null}
       {summary ? <a href={siteContact.zaloUrl} target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center justify-center rounded-full border border-[var(--border-soft)] px-4 font-bold">Mở Zalo để gửi trực tiếp</a> : null}
