@@ -19,6 +19,24 @@ const request = (token: string | null = "owner-token", path = "/api/admin/bookin
   headers: token ? { Authorization: `Bearer ${token}` } : {},
 });
 const context = (id: string = randomUUID()) => ({ params: Promise.resolve({ id }) });
+
+test("auth diagnostics contain known codes only, never tokens or SDK error messages", async () => {
+  for (const [sourceCode, expected] of [["app/invalid-credential", "app/invalid-credential"],
+    ["auth/insufficient-permission", "auth/insufficient-permission"],
+    ["private-token-content", "UNKNOWN_AUTH_ERROR"]]) {
+    const logs: string[] = [];
+    const auth = createOwnerAuthorizer(async () => {
+      throw Object.assign(new Error("private-key-and-token-must-not-be-logged"), { code: sourceCode });
+    }, () => owner, code => { logs.push(code); });
+    const response = await auth(request());
+    assert.ok(response instanceof Response);
+    assert.equal(response.status, 503);
+    assert.deepEqual(logs, [expected]);
+    const body = await response.text();
+    assert.equal(body.includes(sourceCode), false);
+    assert.equal(body.includes("private-key-and-token"), false);
+  }
+});
 const store = (overrides: Partial<AdminBookingStore> = {}): AdminBookingStore => ({
   list: async () => ({ items: [], nextCursor: null }), detail: async () => null, markViewed: async () => null, ...overrides,
 });

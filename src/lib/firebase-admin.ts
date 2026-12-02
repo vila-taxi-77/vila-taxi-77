@@ -11,11 +11,11 @@ export function firebaseAdminConfigured() {
 
 export function getFirebaseAdminApp() {
   // Never accept emulator-issued unsigned tokens in this production authorizer.
-  if (process.env.FIREBASE_AUTH_EMULATOR_HOST) throw new Error("AUTH_EMULATOR_NOT_ALLOWED");
+  if (process.env.FIREBASE_AUTH_EMULATOR_HOST) throw Object.assign(new Error("AUTH_EMULATOR_NOT_ALLOWED"), { code: "app/auth-emulator-not-allowed" });
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  if (!projectId || !clientEmail || !privateKey) throw new Error("FIREBASE_NOT_CONFIGURED");
+  if (!projectId || !clientEmail || !privateKey) throw Object.assign(new Error("FIREBASE_NOT_CONFIGURED"), { code: "app/missing-credentials" });
   return getApps().find(app => app.name === appName) || initializeApp({
     credential: cert({ projectId, clientEmail, privateKey }), projectId,
   }, appName);

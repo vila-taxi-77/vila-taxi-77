@@ -13,7 +13,20 @@ const invalidTokenCodes = new Set([
   "auth/id-token-expired", "auth/id-token-revoked", "auth/user-disabled", "auth/user-not-found",
 ]);
 
-export function createOwnerAuthorizer(verify: VerifyOwnerToken, getOwnerUid: () => string | undefined): OwnerAuthorizer {
+// Log only known diagnostic codes, never SDK messages, credentials or tokens.
+const diagnosticCodes = new Set([
+  "app/missing-credentials", "app/auth-emulator-not-allowed", "app/invalid-credential",
+  "app/invalid-app-options", "app/invalid-argument", "app/network-error", "app/network-timeout",
+  "auth/invalid-credential", "auth/insufficient-permission", "auth/internal-error",
+  "auth/project-not-found", "auth/invalid-project-id", "auth/network-request-failed",
+  "ENOTFOUND", "ECONNRESET", "ETIMEDOUT", "ERR_OSSL_UNSUPPORTED", "ERR_OSSL_PEM_NO_START_LINE",
+]);
+
+export function createOwnerAuthorizer(
+  verify: VerifyOwnerToken,
+  getOwnerUid: () => string | undefined,
+  report: (code: string) => void = code => console.error("[owner-auth] Firebase verification unavailable:", code),
+): OwnerAuthorizer {
   return async (request) => {
     const authorization = request.headers.get("authorization") || "";
     const match = /^Bearer ([^\s]+)$/i.exec(authorization);
@@ -27,6 +40,7 @@ export function createOwnerAuthorizer(verify: VerifyOwnerToken, getOwnerUid: () 
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
       if (invalidTokenCodes.has(code)) return ownerError(401, "UNAUTHENTICATED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
+      report(diagnosticCodes.has(code) ? code : "UNKNOWN_AUTH_ERROR");
       return ownerError(503, "AUTH_UNAVAILABLE", "Tạm thời chưa thể xác thực. Vui lòng thử lại sau.");
     }
   };
