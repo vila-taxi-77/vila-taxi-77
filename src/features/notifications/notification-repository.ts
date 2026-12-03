@@ -39,7 +39,13 @@ export class NotificationRepository implements DeviceStore, NotificationStore {
   }
 
   async activeDevice(uid: string): Promise<OwnerDevice | null> {
-    const { rows } = await this.pool.query("SELECT installation_id, owner_uid, fcm_token FROM owner_notification_devices WHERE owner_uid = $1 AND active", [uid]);
+    // Several installs can stay active (a reinstall registers a new id without
+    // unregistering the old one). Send to the most recently registered device,
+    // which is the phone the owner is actually holding; without an explicit
+    // order Postgres may return a stale token and the send silently goes nowhere.
+    const { rows } = await this.pool.query(`SELECT installation_id, owner_uid, fcm_token FROM owner_notification_devices
+      WHERE owner_uid = $1 AND active AND fcm_token IS NOT NULL
+      ORDER BY updated_at DESC LIMIT 1`, [uid]);
     return rows[0] ? { installationId: rows[0].installation_id, ownerUid: rows[0].owner_uid, token: rows[0].fcm_token } : null;
   }
 
