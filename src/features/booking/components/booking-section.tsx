@@ -65,7 +65,7 @@ export function BookingSection({ standalone = false }: { standalone?: boolean })
           <p className="text-sm font-extrabold text-[var(--brand-accent-dark)]">CHỦ ĐỘNG LỊCH ĐI · BÁO GIÁ TRƯỚC</p>
           <h3 className="mt-3 text-2xl font-black leading-snug">Một lịch hẹn cho chuyến đi sắp tới</h3>
           <p className="mt-3 leading-relaxed text-[var(--text-muted)]">Cho VILA biết điểm đón, điểm đến và thời gian bạn cần. Nhân viên sẽ liên hệ trao đổi giá và xác nhận lịch xe.</p>
-          <a href="/dat-xe-truoc" className="mt-6 flex min-h-12 items-center justify-center rounded-full bg-[var(--brand-accent)] px-5 py-3 text-center font-black !text-[#07172f] transition-colors hover:bg-[var(--brand-accent-dark)]">Đặt lịch trước – Nhận báo giá</a>
+          <a href="/dat-xe-truoc" className="mt-6 flex min-h-12 items-center justify-center rounded-full bg-[var(--brand-accent)] px-5 py-3 text-center font-black !text-white transition-colors hover:bg-[var(--brand-accent-dark)]">Đặt lịch trước – Nhận báo giá</a>
           <p className="mt-3 text-center text-sm leading-relaxed text-[var(--text-muted)]">Ưu đãi tùy tuyến, thời điểm và điều kiện áp dụng.</p>
         </div>}
       </div>

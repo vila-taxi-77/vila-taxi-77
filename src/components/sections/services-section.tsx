@@ -67,7 +67,7 @@ function ServiceCard({ service }: ServiceCardProps) {
     <a
       href="/dat-xe-truoc"
       aria-label={`Đặt xe trước: ${service.title}`}
-      className="inline-flex min-h-11 w-fit items-center justify-center rounded-full bg-[var(--brand-accent)] px-5 py-2.5 text-sm font-black !text-[#07172f] transition-colors hover:bg-[var(--brand-accent-dark)]"
+      className="inline-flex min-h-11 w-fit items-center justify-center rounded-full bg-[var(--brand-accent)] px-5 py-2.5 text-sm font-black !text-white transition-colors hover:bg-[var(--brand-accent-dark)]"
     >
       Đặt xe trước
     </a>
