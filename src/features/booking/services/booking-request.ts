@@ -6,6 +6,7 @@ export type BookingReceipt = { reference: string; requestType: BookingInput["req
 export type SaveBookingResult =
   | { kind: "created" | "replayed"; receipt: BookingReceipt }
   | { kind: "conflict" }
+  | { kind: "reference-exhausted" }
   | { kind: "invalid"; errors: BookingFieldErrors }
   | { kind: "limited"; retryAfter: number };
 export type BookingStore = {

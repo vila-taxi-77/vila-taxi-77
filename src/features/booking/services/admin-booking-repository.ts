@@ -24,7 +24,13 @@ export class AdminBookingRepository {
   constructor(private readonly pool: Pool) {}
 
   async list(query: AdminBookingQuery) {
-    const { rows } = await this.pool.query<BookingRow>(`
+    const { rows } = await this.pool.query<BookingRow & { total: number; new_count: number; viewed_count: number }>(`
+      WITH totals AS (
+        SELECT count(*)::float8 AS total,
+          count(*) FILTER (WHERE status = 'new')::float8 AS new_count,
+          count(*) FILTER (WHERE status = 'viewed')::float8 AS viewed_count
+        FROM booking_requests WHERE ($1::text IS NULL OR request_type = $1)
+      ), page AS (
       SELECT ${columns},
         to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
       FROM booking_requests
@@ -32,12 +38,19 @@ export class AdminBookingRepository {
         AND ($2::text IS NULL OR status = $2)
         AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
       ORDER BY created_at DESC, id DESC LIMIT $5
+      )
+      SELECT page.*, totals.total, totals.new_count, totals.viewed_count
+      FROM totals LEFT JOIN page ON true
+      ORDER BY page.created_at DESC, page.id DESC
     `, [query.requestType ?? null, query.status ?? null, query.cursor?.createdAt ?? null, query.cursor?.id ?? null, query.limit + 1]);
-    const page = rows.slice(0, query.limit);
+    // The aggregate still returns counts when the selected page/filter is empty.
+    const matchingRows = rows.filter(row => row.id !== null);
+    const page = matchingRows.slice(0, query.limit);
     const last = page.at(-1);
     return {
       items: page.map(summary),
-      nextCursor: rows.length > query.limit && last
+      counts: { total: rows[0].total, new: rows[0].new_count, viewed: rows[0].viewed_count },
+      nextCursor: matchingRows.length > query.limit && last
         ? encodeBookingCursor({ createdAt: last.cursor_created_at!, id: last.id }) : null,
     };
   }

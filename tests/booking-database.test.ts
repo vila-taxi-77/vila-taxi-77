@@ -35,6 +35,7 @@ test("Neon integration: concurrent idempotency, quotes, SQL safety, limits and t
     assert.equal(responses.filter(r => r.status === 201).length, 1);
     assert.equal(responses.filter(r => r.status === 200).length, 3);
     const receipts = await Promise.all(responses.map(r => r.json()));
+    assert.match(receipts[0].data.reference, /^\d{4}$/);
     assert.equal(new Set(receipts.map(r => r.data.reference)).size, 1);
     assert.deepEqual(Object.keys(receipts[0].data).sort(), ["reference", "requestType", "status"]);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM booking_requests")).rows[0].count, 1);
@@ -62,6 +63,9 @@ test("Neon integration: concurrent idempotency, quotes, SQL safety, limits and t
     const limited = await Promise.all(Array.from({ length: 6 }, () => handler(request())));
     assert.equal(limited.filter(r => r.status === 201).length, 3);
     assert.equal(limited.filter(r => r.status === 429).length, 3);
+    const references = (await pool.query("SELECT reference FROM booking_requests")).rows.map(row => row.reference);
+    assert.equal(new Set(references).size, references.length);
+    assert.ok(references.every(reference => /^\d{4}$/.test(reference)));
     // A successful retry does not consume quota or create another notification.
     assert.equal((await handler(request(payload, key))).status, 200);
     await pool.query("UPDATE booking_rate_limits SET window_start = now() - interval '16 minutes'");
@@ -83,6 +87,27 @@ test("Neon integration: concurrent idempotency, quotes, SQL safety, limits and t
     const phoneKey = `phone:${createHash("sha256").update("0900000002").digest("hex")}`;
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM booking_rate_limits WHERE bucket_key = $1", [phoneKey])).rows[0].count, 0);
     await pool.query("ALTER TABLE booking_notification_outbox DROP CONSTRAINT test_force_failure");
+
+    // Independent requests in different transactions must receive different codes.
+    const simultaneous = await Promise.all(Array.from({ length: 6 }, (_, index) => handler(request({ ...payload, phone: `090000001${index}` }))));
+    assert.ok(simultaneous.every(response => response.status === 201));
+    const codes = await Promise.all(simultaneous.map(async response => (await response.json()).data.reference));
+    assert.equal(new Set(codes).size, 6);
+
+    // Fill only this isolated schema, then verify clean exhaustion and replay.
+    await pool.query(`INSERT INTO booking_requests
+      (id, reference, idempotency_key, payload_hash, request_type, full_name, phone,
+       pickup, destination, pickup_at, service_type, trip_type, passengers, note)
+      SELECT gen_random_uuid(), lpad(n::text,4,'0'), gen_random_uuid(), 'test', 'booking',
+        'POOL TEST', '0900000099', 'TEST', 'TEST', '2099-12-05T07:30:00Z'::timestamptz,
+        'airport', 'one-way', 1, 'TEST ONLY'
+      FROM generate_series(0,9999) n ON CONFLICT (reference) DO NOTHING`);
+    const fullKey = randomUUID();
+    const exhausted = await handler(request({ ...payload, phone: "0900000003" }, fullKey));
+    assert.equal(exhausted.status, 503);
+    assert.equal((await exhausted.json()).error.code, "REFERENCE_POOL_EXHAUSTED");
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM booking_requests WHERE idempotency_key=$1", [fullKey])).rows[0].count, 0);
+    assert.equal((await handler(request(payload, key))).status, 200);
   } finally {
     await pool.end();
     // This schema was uniquely generated above; never touch public/customer data.
