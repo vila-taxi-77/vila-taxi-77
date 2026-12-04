@@ -21,6 +21,7 @@ test("owner data: stable microsecond pagination, filters, detail and idempotent 
   try {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     await pool.query(await readFile(new URL("../migrations/001_booking_requests.sql", import.meta.url), "utf8"));
+    await pool.query(await readFile(new URL("../migrations/003_trip_workflow.sql", import.meta.url), "utf8"));
     const bookings = new BookingRepository(pool);
     const owner = new AdminBookingRepository(pool);
     assert.deepEqual((await owner.list({ limit: 1 })).counts, { total: 0, new: 0, viewed: 0 });

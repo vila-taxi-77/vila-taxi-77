@@ -1,8 +1,10 @@
+import { validTripStatus, type TripStatus } from './trip-workflow';
 export type BookingCursor = { createdAt: string; id: string };
 export type AdminBookingQuery = {
   limit: number;
   requestType?: "booking" | "quote";
   status?: "new" | "viewed";
+  tripStatus?: TripStatus;
   cursor?: BookingCursor;
 };
 
@@ -14,12 +16,14 @@ export function encodeBookingCursor(cursor: BookingCursor) {
 
 export function parseAdminBookingQuery(url: URL): AdminBookingQuery | null {
   const params = url.searchParams;
-  const allowed = new Set(["limit", "requestType", "status", "cursor"]);
+  const allowed = new Set(["limit", "requestType", "status", "tripStatus", "cursor"]);
   for (const key of params.keys()) if (!allowed.has(key) || params.getAll(key).length !== 1) return null;
   const limit = params.get("limit") ?? "20";
   if (!/^[1-9]\d?$/.test(limit) || Number(limit) > 50) return null;
   const requestType = params.get("requestType");
   const status = params.get("status");
+  const tripStatus = params.get('tripStatus');
+  if (tripStatus !== null && !validTripStatus(tripStatus)) return null;
   if (requestType !== null && requestType !== "booking" && requestType !== "quote") return null;
   if (status !== null && status !== "new" && status !== "viewed") return null;
   let cursor: BookingCursor | undefined;
@@ -35,5 +39,5 @@ export function parseAdminBookingQuery(url: URL): AdminBookingQuery | null {
       cursor = { createdAt: value.createdAt, id: value.id };
     } catch { return null; }
   }
-  return { limit: Number(limit), ...(requestType ? { requestType } : {}), ...(status ? { status } : {}), ...(cursor ? { cursor } : {}) };
+  return { limit: Number(limit), ...(requestType ? { requestType } : {}), ...(status ? { status } : {}), ...(tripStatus ? { tripStatus: tripStatus as TripStatus } : {}), ...(cursor ? { cursor } : {}) };
 }
