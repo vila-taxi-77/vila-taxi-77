@@ -23,6 +23,7 @@ test("owner data: stable microsecond pagination, filters, detail and idempotent 
     await pool.query(await readFile(new URL("../migrations/001_booking_requests.sql", import.meta.url), "utf8"));
     const bookings = new BookingRepository(pool);
     const owner = new AdminBookingRepository(pool);
+    assert.deepEqual((await owner.list({ limit: 1 })).counts, { total: 0, new: 0, viewed: 0 });
     const refs: string[] = [];
     for (let i = 0; i < 5; i++) {
       const result = await bookings.save({
@@ -44,6 +45,7 @@ test("owner data: stable microsecond pagination, filters, detail and idempotent 
       const query = parseAdminBookingQuery(new URL(`https://taxivila.com/api/admin/bookings?limit=1${cursor ? `&cursor=${cursor}` : ""}`));
       assert.ok(query);
       const page = await owner.list(query);
+      assert.deepEqual(page.counts, { total: 5, new: 5, viewed: 0 });
       for (const item of page.items) {
         ids.push(item.id);
         assert.equal("phone" in item, false);
@@ -71,6 +73,16 @@ test("owner data: stable microsecond pagination, filters, detail and idempotent 
     assert.equal((await owner.detail(ids[0]))?.viewedAt, marked[0].viewedAt);
     assert.equal(await owner.detail(randomUUID()), null);
     assert.equal(await owner.markViewed(randomUUID()), null);
+    const counts = { total: 5, new: 4, viewed: 1 };
+    for (const status of [undefined, "new", "viewed"] as const) {
+      assert.deepEqual((await owner.list({ limit: 1, status })).counts, counts);
+    }
+    assert.deepEqual((await owner.list({ limit: 1, requestType: "quote" })).counts.total, 2);
+    await Promise.all(ids.map(id => owner.markViewed(id)));
+    const emptyNew = await owner.list({ limit: 1, status: "new" });
+    assert.equal(emptyNew.items.length, 0);
+    assert.equal(emptyNew.nextCursor, null);
+    assert.deepEqual(emptyNew.counts, { total: 5, new: 0, viewed: 5 });
   } finally {
     await pool.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

@@ -52,6 +52,7 @@ export function createBookingHandler(store: BookingStore) {
       const result = await store.save(input, key.toLowerCase(), ip);
       if (result.kind === "invalid") return failure(400, "VALIDATION_ERROR", "Vui lòng kiểm tra thông tin.", result.errors);
       if (result.kind === "conflict") return failure(409, "IDEMPOTENCY_CONFLICT", "Mã yêu cầu đã được sử dụng cho nội dung khác. Vui lòng tải lại trang.");
+      if (result.kind === "reference-exhausted") return failure(503, "REFERENCE_POOL_EXHAUSTED", "Hệ thống tạm thời chưa thể cấp mã cuốc mới. Vui lòng gọi hotline để đặt xe.");
       if (result.kind === "limited") return failure(429, "RATE_LIMITED", "Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau hoặc gọi hotline.", undefined, { "Retry-After": String(result.retryAfter) });
       return json({ success: true, message: "Đã ghi nhận yêu cầu. Taxi VILA sẽ liên hệ xác nhận.", data: result.receipt }, result.kind === "created" ? 201 : 200);
     } catch {

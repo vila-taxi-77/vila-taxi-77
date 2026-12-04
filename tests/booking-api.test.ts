@@ -61,6 +61,7 @@ test("conflicts, rate limits and storage errors use the agreed error envelope", 
   const cases: Array<[BookingStore, number, string]> = [
     [{ save: async () => ({ kind: "invalid", errors: { pickupTime: "Vui lòng chọn thời gian trong tương lai." } }) }, 400, "VALIDATION_ERROR"],
     [{ save: async () => ({ kind: "conflict" }) }, 409, "IDEMPOTENCY_CONFLICT"],
+    [{ save: async () => ({ kind: "reference-exhausted" }) }, 503, "REFERENCE_POOL_EXHAUSTED"],
     [{ save: async () => ({ kind: "limited", retryAfter: 123 }) }, 429, "RATE_LIMITED"],
     [{ save: async () => { throw new Error("postgresql://do-not-leak-this"); } }, 503, "SERVICE_UNAVAILABLE"],
   ];

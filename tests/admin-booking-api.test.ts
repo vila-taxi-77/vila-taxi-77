@@ -38,7 +38,7 @@ test("auth diagnostics contain known codes only, never tokens or SDK error messa
   }
 });
 const store = (overrides: Partial<AdminBookingStore> = {}): AdminBookingStore => ({
-  list: async () => ({ items: [], nextCursor: null }), detail: async () => null, markViewed: async () => null, ...overrides,
+  list: async () => ({ items: [], nextCursor: null, counts: { total: 0, new: 0, viewed: 0 } }), detail: async () => null, markViewed: async () => null, ...overrides,
 });
 
 test("all owner endpoints reject unauthenticated, expired, revoked, disabled and non-owner accounts before touching data", async () => {
@@ -75,7 +75,7 @@ test("missing owner config, auth outages and malformed authorization fail closed
 
 test("list validates filters and cursor, enforces page size and rejects repeated/unknown parameters", async () => {
   let calls = 0;
-  const api = createAdminBookingHandlers(authorize, store({ list: async query => { calls++; assert.equal(query.limit, 20); return { items: [], nextCursor: null }; } }));
+  const api = createAdminBookingHandlers(authorize, store({ list: async query => { calls++; assert.equal(query.limit, 20); return { items: [], nextCursor: null, counts: { total: 0, new: 0, viewed: 0 } }; } }));
   for (const query of ["limit=0", "limit=51", "limit=1e1", "limit=1&limit=2", "status=done", "requestType=invalid", "cursor=bad", "unknown=1"]) {
     assert.equal((await api.list(request("owner-token", `/api/admin/bookings?${query}`))).status, 400);
   }

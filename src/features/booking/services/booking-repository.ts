@@ -1,7 +1,8 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { validateBooking } from "../schemas/booking-schema";
 import type { BookingInput, BookingReceipt, BookingStore, SaveBookingResult } from "./booking-request";
+import { createBookingReference } from "./booking-reference";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -48,7 +49,15 @@ export class BookingRepository implements BookingStore {
         }
       }
       const id = randomUUID();
-      const reference = `VILA-${randomBytes(8).toString("hex").toUpperCase()}`;
+      // All instances reserve from the same finite pool under a transaction lock.
+      // The UNIQUE constraint is an additional database-level guarantee.
+      await client.query("SELECT pg_advisory_xact_lock(734798211)");
+      const used = await client.query<{ reference: string }>("SELECT reference FROM booking_requests WHERE reference ~ '^[0-9]{4}$'");
+      const reference = createBookingReference(used.rows.map(row => row.reference));
+      if (reference === null) {
+        await client.query("ROLLBACK");
+        return { kind: "reference-exhausted" };
+      }
       const pickupAt = new Date(`${input.departureDate}T${input.pickupTime}:00+07:00`);
       await client.query(`
         INSERT INTO booking_requests
