@@ -160,7 +160,7 @@ export function FleetSection() {
                 <p className="mt-2 text-sm font-medium leading-relaxed text-[#64748b]">{feature.description}</p>
               </article>
             ))}
-            <a href={siteContact.telephoneUrl} className="col-span-2 inline-flex items-center justify-center rounded-2xl bg-[var(--brand-accent)] px-5 py-4 text-center text-base font-black text-[#0a192f] shadow-[0_16px_32px_rgba(245,158,11,0.2)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_20px_38px_rgba(245,158,11,0.28)]">
+            <a href={siteContact.telephoneUrl} className="col-span-2 inline-flex items-center justify-center rounded-2xl bg-[var(--brand-accent)] px-5 py-4 text-center text-base font-black !text-white shadow-[0_16px_32px_rgba(245,158,11,0.2)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_20px_38px_rgba(245,158,11,0.28)]">
               Gọi xe để được tư vấn dòng xe phù hợp <span className="ml-2" aria-hidden="true">→</span>
             </a>
           </div>

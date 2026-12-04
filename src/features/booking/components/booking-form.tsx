@@ -130,6 +130,9 @@ export function BookingForm() {
         throw new Error(result.error?.message || "Chưa thể xác nhận gửi yêu cầu. Vui lòng liên hệ hotline hoặc Zalo.");
       }
       if (result.success !== true || typeof result.data?.reference !== "string") throw new Error("Chưa thể xác nhận ghi nhận yêu cầu. Vui lòng thử lại hoặc gọi hotline.");
+      setValues({ ...initialBookingValues, requestType: values.requestType });
+      setErrors({});
+      setCopied(false);
       setReference(result.data.reference);
       setSent(true);
       setSummary("");
