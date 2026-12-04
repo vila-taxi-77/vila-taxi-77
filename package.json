@@ -7,8 +7,8 @@
     "build": "next build --turbopack",
     "start": "next start",
     "db:migrate": "node scripts/migrate.mjs",
-    "test": "tsx --test tests/booking-api.test.ts tests/booking-reference.test.ts tests/booking-submission.test.ts tests/admin-booking-api.test.ts tests/notifications.test.ts",
-    "test:db": "RUN_DATABASE_TESTS=1 tsx --test tests/booking-database.test.ts tests/admin-booking-database.test.ts tests/notifications-database.test.ts"
+    "test": "tsx --test tests/booking-api.test.ts tests/booking-reference.test.ts tests/booking-submission.test.ts tests/admin-booking-api.test.ts tests/notifications.test.ts tests/trip-workflow.test.ts",
+    "test:db": "RUN_DATABASE_TESTS=1 tsx --test tests/booking-database.test.ts tests/admin-booking-database.test.ts tests/notifications-database.test.ts tests/trip-database.test.ts"
   },
   "dependencies": {
     "@vercel/functions": "^3.12.0",
